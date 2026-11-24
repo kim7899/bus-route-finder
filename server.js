@@ -27,19 +27,7 @@ const driverLocations = new Map();
 // GPS 위치 수신 및 조회
 
 async function driverLocation(req, res, url) {
-  // 개발용 GPS 인증 우회
-  const gpsDevMode =
-    process.env.GPS_DEV_MODE === 'true' &&
-    process.env.NODE_ENV !== 'production';
-
-  if (!gpsDevMode) {
-    const user = await requireUser(req, res);
-    if (!user) return;
-
-    if (user.role !== 'DRIVER') {
-      return fail(res, 403, 'FORBIDDEN', '기사 계정만 접근할 수 있습니다.');
-    }
-  }
+  
 
   // 아래 기존 POST / GET 처리 코드는 그대로 유지
   if (req.method === 'POST') {
@@ -405,18 +393,9 @@ export async function handler(req, res) {
     if (
   url.pathname === '/api/driver/reservations' &&
   req.method === 'GET'
-) {
-  const user = await requireUser(req, res);
-if (!user) return;
-
-if (user.role !== 'DRIVER') {
-  return fail(
-    res,
-    403,
-    'FORBIDDEN',
-    '버스 기사 계정만 접근할 수 있습니다.'
-  );
-}
+) 
+  {
+  
 
   const [rows] = await db.execute(`
     SELECT
