@@ -12,12 +12,23 @@ import {
   authHandler,
   requireUser
 } from './auth-server.js';
+import { createPaymentHandler } from './payment-service.js';
+import { createMobileHandler } from './mobile-reservations.js';
 const root = path.dirname(fileURLToPath(import.meta.url));
 try { const env = await readFile(path.join(root, '.env'), 'utf8'); for (const line of env.split(/\r?\n/)) { const match = line.match(/^([A-Z_]+)=(.*)$/); if (match && !process.env[match[1]]) process.env[match[1]] = match[2].trim().replace(/^['"]|['"]$/g, ''); } } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const key = process.env.TMAP_API_KEY;
 const liveDriverHandler = createLiveDriverHandler({
   db: createDriverReservationDbAdapter(db),
   provider: createJinjuProvider()
+});
+const paymentHandler = createPaymentHandler({
+  db,
+  requireUser
+});
+
+const mobileHandler = createMobileHandler({
+  db,
+  requireUser
 });
 const json = (res, status, body) => { res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}); res.end(JSON.stringify(body)); };
 const fail = (res,status,code,message,details={}) => json(res,status,{error:{code,message,...details}});
@@ -383,13 +394,20 @@ export async function handler(req, res) {
   }
 
   // 기존 로그인 API
-  if (url.pathname.startsWith('/api/auth/')) {
-    return authHandler(req, res, url.pathname);
-  }
-  if (url.pathname === '/api/mobile/reservations') {
-  return mobileReservations(req, res);
+
+if (url.pathname.startsWith('/api/auth/')) {
+  return authHandler(req, res, url.pathname);
 }
-  if (url.pathname.startsWith('/api/')) {
+
+if (url.pathname.startsWith('/api/payments/')) {
+  return paymentHandler(req, res, url.pathname);
+}
+
+if (url.pathname === '/api/mobile/reservations') {
+  return mobileHandler(req, res);
+}
+
+if (url.pathname.startsWith('/api/')) {
     if (
   url.pathname === '/api/driver/reservations' &&
   req.method === 'GET'
