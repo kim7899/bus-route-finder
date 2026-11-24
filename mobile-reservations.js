@@ -8,9 +8,10 @@ export const send = (res, code, value) => {
   res.end(JSON.stringify(value));
 };
 
-export const fail = (res, code, message) =>
-  send(res, code, { error: { message } });
-
+export const fail = (res, code, message) => {
+  console.error('[Mobile Reservation Error]', code, message);
+  return send(res, code, { error: { message } });
+};
 export function validateReservation(id, value) {
   if (typeof id !== 'string' ||
       !/^[\w-]{1,36}$/.test(id)) {
@@ -164,11 +165,12 @@ export function createMobileHandler({ db, requireUser }) {
       let body;
 
       try {
-        body = JSON.parse(raw);
-        validateReservation(body.id, body.reservation);
-      } catch {
-        return fail(res, 400, '예약 형식과 상태를 확인하세요.');
-      }
+  body = JSON.parse(raw);
+  validateReservation(body.id, body.reservation);
+} catch (error) {
+  console.error('[Reservation Validation]', error.message);
+  return fail(res, 400, '예약 형식과 상태를 확인하세요.');
+}
 
       const { id, reservation } = body;
 
