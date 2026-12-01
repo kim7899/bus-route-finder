@@ -187,6 +187,7 @@ async function mobileReservations(req, res) {
 
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
+      
       const { id, reservation } = body;
 
       // Android가 사용하는 UUID 검사
