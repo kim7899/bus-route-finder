@@ -384,20 +384,39 @@ export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   // GPS 위치 수신 및 조회
 if (url.pathname === '/api/device/event') {
+
+  console.log('[Arduino] 요청 도착');
+
   if (req.method !== 'POST') {
+    console.warn('[Arduino 실패] 잘못된 HTTP 요청 방식');
     return fail(res, 405, 'METHOD_NOT_ALLOWED', 'POST만 지원');
   }
 
-  // 실제 운영 환경에서는 환경 변수로 설정
   const expectedKey = process.env.DEVICE_API_KEY;
   const providedKey = req.headers['x-device-key'];
 
   if (!expectedKey || providedKey !== expectedKey) {
+    console.warn('[Arduino 실패] API 키 인증 실패');
     return fail(res, 401, 'UNAUTHORIZED', '인증 실패');
   }
 
-  const body = await readJsonBody(req);
-  const { deviceId, eventType, cardUid } = body;
+  let body;
+
+  try {
+    body = await readJsonBody(req);
+  } catch (error) {
+    console.error('[Arduino 실패] JSON 읽기 오류:', error.message);
+    return fail(res, error.status || 400, 'INVALID_JSON', error.message);
+  }
+
+  const { deviceId, eventType, cardUid } = body ?? {};
+
+  console.log('[Arduino 데이터 수신]', {
+    time: new Date().toISOString(),
+    deviceId,
+    eventType,
+    cardUid: cardUid ?? null
+  });
 
   if (
     typeof deviceId !== 'string' ||
@@ -407,22 +426,30 @@ if (url.pathname === '/api/device/event') {
       (typeof cardUid !== 'string' ||
        !/^[0-9A-F]{8,20}$/i.test(cardUid)))
   ) {
+    console.warn('[Arduino 실패] 데이터 형식 오류');
     return fail(res, 400, 'INVALID_EVENT', '데이터 형식 오류');
   }
 
-  await db.execute(
-    `INSERT INTO device_events
+  try {
+    await db.execute(
+      `INSERT INTO device_events
        (device_id, event_type, card_uid)
-     VALUES (?, ?, ?)`,
-    [deviceId, eventType, eventType === 'NFC_TAG' ? cardUid : null]
-  );
-console.log('[Arduino 데이터 수신 및 저장 완료]', {
-    time: new Date().toISOString(),
-    deviceId,
-    eventType,
-    cardUid: eventType === 'NFC_TAG' ? cardUid : null
-});
-  return json(res, 200, { success: true });
+       VALUES (?, ?, ?)`,
+      [deviceId, eventType, eventType === 'NFC_TAG' ? cardUid : null]
+    );
+
+    console.log('[Arduino 성공] DB 저장 완료', {
+      deviceId,
+      eventType,
+      cardUid: eventType === 'NFC_TAG' ? cardUid : null
+    });
+
+    return json(res, 200, { success: true });
+
+  } catch (error) {
+    console.error('[Arduino 실패] DB 저장 오류:', error.message);
+    return fail(res, 500, 'DB_ERROR', 'DB 저장 실패');
+  }
 }
     if (url.pathname === '/api/driver/location') {
     return driverLocation(req, res, url);
