@@ -37,6 +37,7 @@ const driverLocations = new Map();
 
 // GPS 위치 수신 및 조회
 
+
 async function driverLocation(req, res, url) {
   
 
@@ -381,6 +382,43 @@ const userId = user.id;
 }
 export async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
+  // GPS 위치 수신 및 조회
+if (url.pathname === '/api/device/event') {
+  if (req.method !== 'POST') {
+    return fail(res, 405, 'METHOD_NOT_ALLOWED', 'POST만 지원');
+  }
+
+  // 실제 운영 환경에서는 환경 변수로 설정
+  const expectedKey = process.env.DEVICE_API_KEY;
+  const providedKey = req.headers['x-device-key'];
+
+  if (!expectedKey || providedKey !== expectedKey) {
+    return fail(res, 401, 'UNAUTHORIZED', '인증 실패');
+  }
+
+  const body = await readJsonBody(req);
+  const { deviceId, eventType, cardUid } = body;
+
+  if (
+    typeof deviceId !== 'string' ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId) ||
+    !['NFC_TAG', 'STOP_BUTTON'].includes(eventType) ||
+    (eventType === 'NFC_TAG' &&
+      (typeof cardUid !== 'string' ||
+       !/^[0-9A-F]{8,20}$/i.test(cardUid)))
+  ) {
+    return fail(res, 400, 'INVALID_EVENT', '데이터 형식 오류');
+  }
+
+  await db.execute(
+    `INSERT INTO device_events
+       (device_id, event_type, card_uid)
+     VALUES (?, ?, ?)`,
+    [deviceId, eventType, eventType === 'NFC_TAG' ? cardUid : null]
+  );
+
+  return json(res, 200, { success: true });
+}
     if (url.pathname === '/api/driver/location') {
     return driverLocation(req, res, url);
   }
