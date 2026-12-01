@@ -416,7 +416,12 @@ if (url.pathname === '/api/device/event') {
      VALUES (?, ?, ?)`,
     [deviceId, eventType, eventType === 'NFC_TAG' ? cardUid : null]
   );
-
+console.log('[Arduino 데이터 수신 및 저장 완료]', {
+    time: new Date().toISOString(),
+    deviceId,
+    eventType,
+    cardUid: eventType === 'NFC_TAG' ? cardUid : null
+});
   return json(res, 200, { success: true });
 }
     if (url.pathname === '/api/driver/location') {
