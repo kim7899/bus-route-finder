@@ -409,6 +409,7 @@ if (url.pathname === '/api/device/event') {
     return fail(res, error.status || 400, 'INVALID_JSON', error.message);
   }
 
+  console.log("[Arduino DEBUG] Body:", JSON.stringify(body));
   const { deviceId, eventType, cardUid } = body ?? {};
 
   console.log('[Arduino 데이터 수신]', {
