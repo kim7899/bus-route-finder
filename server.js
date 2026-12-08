@@ -422,10 +422,7 @@ if (url.pathname === '/api/device/event') {
   if (
     typeof deviceId !== 'string' ||
     !/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId) ||
-    !['NFC_TAG', 'STOP_BUTTON'].includes(eventType) ||
-    (eventType === 'NFC_TAG' &&
-      (typeof cardUid !== 'string' ||
-       !/^[0-9A-F]{8,20}$/i.test(cardUid)))
+    !['NFC_TAG', 'STOP_BUTTON'].includes(eventType) 
   ) {
     console.warn('[Arduino 실패] 데이터 형식 오류');
     return fail(res, 400, 'INVALID_EVENT', '데이터 형식 오류');
