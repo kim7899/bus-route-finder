@@ -448,6 +448,43 @@ if (url.pathname === '/api/device/event') {
         cardUid,
         userId
       });
+      // NFC 자동 승차 처리 (130번 버스 시연용)
+if (deviceId === 'bus_130_01' && cardUid === '0') {
+
+  const [result] = await db.execute(
+    `UPDATE mobile_reservations
+     SET reservation_data = JSON_SET(
+       reservation_data,
+       '$.boardingStatus', 'BOARDED'
+     ),
+     updated_at = CURRENT_TIMESTAMP
+     WHERE user_id = ?
+       AND reservation_data->>'$.boardingStatus'
+           IN ('PENDING', 'RESERVED')
+       AND reservation_data->>'$.routeNumber'
+           IN ('130', '일반:130')
+       AND COALESCE(
+         reservation_data->>'$.pendingPaymentLeg', '0'
+       ) = '0'
+       AND created_at >= NOW() - INTERVAL 1 HOUR
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [userId]
+  );
+
+  if (result.affectedRows > 0) {
+    console.log('[NFC 승차 성공]', {
+      userId,
+      deviceId,
+      boardingStatus: 'BOARDED'
+    });
+  } else {
+    console.warn('[NFC 승차 실패] 유효한 예약 없음', {
+      userId,
+      deviceId
+    });
+  }
+}
     } else {
       console.warn('[Arduino] 미등록 카드', cardUid);
     }
