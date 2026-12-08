@@ -429,25 +429,61 @@ if (url.pathname === '/api/device/event') {
   }
 
   try {
-    await db.execute(
-      `INSERT INTO device_events
-       (device_id, event_type, card_uid)
-       VALUES (?, ?, ?)`,
-      [deviceId, eventType, eventType === 'NFC_TAG' ? cardUid : null]
+  let userId = null;
+
+  // NFC 카드 태그인 경우 사용자 조회
+  if (eventType === 'NFC_TAG') {
+    const [rows] = await db.execute(
+      `SELECT user_id
+       FROM nfc_cards
+       WHERE card_uid = ?
+       AND is_active = TRUE`,
+      [cardUid]
     );
 
-    console.log('[Arduino 성공] DB 저장 완료', {
+    if (rows.length > 0) {
+      userId = rows[0].user_id;
+
+      console.log('[Arduino] 사용자 식별 성공', {
+        cardUid,
+        userId
+      });
+    } else {
+      console.warn('[Arduino] 미등록 카드', cardUid);
+    }
+  }
+
+  // 이벤트와 사용자 ID를 함께 저장
+  await db.execute(
+    `INSERT INTO device_events
+     (device_id, event_type, card_uid, user_id)
+     VALUES (?, ?, ?, ?)`,
+    [
       deviceId,
       eventType,
-      cardUid: eventType === 'NFC_TAG' ? cardUid : null
-    });
+      eventType === 'NFC_TAG' ? cardUid : null,
+      userId
+    ]
+  );
 
-    return json(res, 200, { success: true });
+  console.log('[Arduino 성공] DB 저장 완료', {
+    deviceId,
+    eventType,
+    cardUid,
+    userId
+  });
 
-  } catch (error) {
-    console.error('[Arduino 실패] DB 저장 오류:', error.message);
-    return fail(res, 500, 'DB_ERROR', 'DB 저장 실패');
-  }
+  return json(res, 200, {
+    success: true,
+    userId
+  });
+
+} catch (error) {
+  console.error('[Arduino 실패] DB 저장 오류:', error.message);
+  return fail(res, 500, 'DB_ERROR', 'DB 저장 실패');
+}
+
+   
 }
     if (url.pathname === '/api/driver/location') {
     return driverLocation(req, res, url);
